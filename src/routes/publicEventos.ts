@@ -17,9 +17,10 @@ function aVistaPublica(evento: {
   estado: string;
   creadoEn: Date;
   titulo: string | null;
+  pedirCarnet: boolean;
 }) {
-  const { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo } = evento;
-  return { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo };
+  const { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo, pedirCarnet } = evento;
+  return { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo, pedirCarnet };
 }
 
 // Teléfono boliviano: empieza con 6 o 7 (celulares), 8 dígitos en total.
@@ -88,7 +89,7 @@ publicEventosRouter.get("/:slug/confirmaciones", async (req, res) => {
 // POST /api/public/eventos/:slug/confirmar — el invitado confirma que va.
 // Sin auth (es público), pero valida que el evento siga abierto.
 publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
-  const { nombreInvitado, telefono, metodoPago } = req.body ?? {};
+  const { nombreInvitado, telefono, metodoPago, carnet, carnetExtension } = req.body ?? {};
 
   if (!nombreInvitado || typeof nombreInvitado !== "string" || !nombreInvitado.trim()) {
     return res.status(400).json({ error: "nombreInvitado es obligatorio" });
@@ -103,6 +104,11 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
       error: 'metodoPago es obligatorio: tiene que ser "qr" o "efectivo"',
     });
   }
+  // La extensión (sigla de departamento) siempre es opcional, incluso
+  // cuando el evento exige carnet — se valida solo que, si viene, sea texto.
+  if (carnetExtension !== undefined && carnetExtension !== null && typeof carnetExtension !== "string") {
+    return res.status(400).json({ error: "carnetExtension tiene que ser texto" });
+  }
 
   const evento = await prisma.evento.findUnique({
     where: { slug: req.params.slug },
@@ -113,6 +119,12 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
   }
   if (evento.estado !== "abierto") {
     return res.status(409).json({ error: "Este evento ya no acepta confirmaciones" });
+  }
+  // El carnet solo es obligatorio si este partido en particular lo pide
+  // (checkbox del organizador al crear el evento) — el resto de los
+  // partidos siguen sin pedirlo, como siempre.
+  if (evento.pedirCarnet && (!carnet || typeof carnet !== "string" || !carnet.trim())) {
+    return res.status(400).json({ error: "carnet es obligatorio para este partido" });
   }
 
   const telefonoLimpio = telefono.trim();
@@ -136,6 +148,9 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
         nombreInvitado: nombreInvitado.trim(),
         telefono: telefonoLimpio,
         metodoPago,
+        carnet: carnet && typeof carnet === "string" ? carnet.trim() : null,
+        carnetExtension:
+          carnetExtension && typeof carnetExtension === "string" ? carnetExtension.trim() : null,
         ipOrigen: req.ip,
       },
     });

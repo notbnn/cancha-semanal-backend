@@ -87,6 +87,11 @@
     }
     input::placeholder { color: var(--texto-suave); }
     input:focus { outline: none; border-color: var(--verde); }
+    select {
+      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--borde);
+      font-size: 15px; margin-bottom: 16px; background: var(--fondo); color: var(--texto);
+    }
+    select:focus { outline: none; border-color: var(--verde); }
     .pista-telefono {
       font-size: 12px; color: var(--texto-suave); margin-top: -12px; margin-bottom: 16px;
     }
@@ -229,6 +234,25 @@
           <input type="text" id="nombreInvitado" placeholder="Ej: Juan" />
         </div>
 
+        <div id="bloque-carnet" hidden>
+          <p class="pista-telefono" style="margin-top:0;">El club pide carnet de identidad para este partido.</p>
+          <label for="carnet">Carnet de identidad</label>
+          <input type="text" id="carnet" inputmode="numeric" placeholder="Ej: 1234567" />
+          <label for="carnetExtension">Extensión (opcional)</label>
+          <select id="carnetExtension">
+            <option value="">— Elige si tienes —</option>
+            <option value="LP">LP</option>
+            <option value="CB">CB</option>
+            <option value="SC">SC</option>
+            <option value="OR">OR</option>
+            <option value="PT">PT</option>
+            <option value="CH">CH</option>
+            <option value="TJ">TJ</option>
+            <option value="BE">BE</option>
+            <option value="PD">PD</option>
+          </select>
+        </div>
+
         <div class="etiqueta">¿Cómo vas a pagar?</div>
         <div class="opciones-pago">
           <button type="button" id="btn-qr">QR</button>
@@ -293,6 +317,9 @@
   // busqueda por telefono acá — si el usuario dice "no soy yo" o es
   // nuevo, se vuelve null y en su lugar se usa el input de nombre.
   let nombreResuelto = null;
+  // Si este partido en particular pide carnet (checkbox del organizador al
+  // crearlo) — se entera recién al cargar el evento, ver cargarEvento().
+  let pedirCarnetEvento = false;
 
   function elegirPago(metodo) {
     metodoPago = metodo;
@@ -362,6 +389,8 @@
     document.getElementById("mensaje-telefono").textContent = "";
     document.getElementById("nombreInvitado").value = "";
     document.getElementById("mensaje-nombre").textContent = "";
+    document.getElementById("carnet").value = "";
+    document.getElementById("carnetExtension").value = "";
     document.getElementById("mensaje").textContent = "";
     document.getElementById("mensaje").classList.remove("mensaje-error");
     document.getElementById("btn-reintentar-numero").hidden = true;
@@ -418,6 +447,7 @@
 
       document.getElementById("paso-telefono").hidden = true;
       document.getElementById("paso-detalles").hidden = false;
+      document.getElementById("bloque-carnet").hidden = !pedirCarnetEvento;
 
       if (datos.nombreInvitado) {
         nombreResuelto = datos.nombreInvitado;
@@ -499,6 +529,7 @@
     const evento = await respuesta.json();
 
     document.getElementById("titulo").textContent = evento.titulo || "Partido semanal";
+    pedirCarnetEvento = !!evento.pedirCarnet;
 
     const fecha = new Date(evento.fecha);
     const fechaTexto = fecha.toLocaleDateString("es-BO", { dateStyle: "full" });
@@ -559,10 +590,26 @@
       return;
     }
 
+    const carnet = document.getElementById("carnet").value.trim();
+    const carnetExtension = document.getElementById("carnetExtension").value.trim();
+    if (pedirCarnetEvento && !carnet) {
+      mensaje.textContent = "El club pide carnet para este partido — escribe tu número de carnet.";
+      document.getElementById("carnet").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     const respuesta = await fetch(`/api/public/eventos/${slug}/confirmar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombreInvitado, telefono: telefonoActual, metodoPago }),
+        body: JSON.stringify({
+          nombreInvitado,
+          telefono: telefonoActual,
+          metodoPago,
+          // Nunca se manda vacío a propósito: en el backend esos campos
+          // son opcionales y un string vacío igual se guardaría tal cual.
+          ...(carnet ? { carnet } : {}),
+          ...(carnetExtension ? { carnetExtension } : {}),
+        }),
     });
 
     if (respuesta.ok) {

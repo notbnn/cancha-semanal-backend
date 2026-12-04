@@ -33,6 +33,12 @@ model Evento {
   // que sea una URL real (si el organizador pega cualquier cosa, es su
   // problema, no rompe nada del backend).
   ubicacionUrl  String?  @map("ubicacion_url")
+  // Si el club exige carnet para este partido (ej. canchas gratis/convenio),
+  // el organizador lo marca al crear el evento (checkbox en la app) y el
+  // link público pasa a exigir el carnet (la extensión queda opcional
+  // siempre) al confirmar. Default false: no cambia nada para los partidos
+  // de siempre.
+  pedirCarnet   Boolean  @default(false) @map("pedir_carnet")
   estado        String   @default("abierto")
   // Token que la app guarda en secure storage para autenticar los
   // endpoints de admin de este evento (§04). MVP: token simple por evento,
@@ -58,6 +64,12 @@ model Confirmacion {
   // SQLite) — recien acá se empieza a reflejar ese dato en el backend,
   // solo el booleano, para que el link publico pueda mostrar tick/cruz.
   pagado         Boolean  @default(false)
+  // Carnet boliviano (identificador) — solo obligatorio cuando el evento
+  // tiene pedirCarnet = true (validado en el POST, no acá). La extensión
+  // (sigla de departamento, ej. LP/CB/SC) siempre es opcional, incluso con
+  // carnet obligatorio.
+  carnet          String? @map("carnet")
+  carnetExtension String? @map("carnet_extension")
   ipOrigen       String?  @map("ip_origen")
   creadoEn       DateTime @default(now()) @map("creado_en")
 
