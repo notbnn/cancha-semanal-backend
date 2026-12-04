@@ -271,6 +271,7 @@
         <p id="pago-requerido" hidden>Elige un método de pago para poder confirmar.</p>
 
         <button type="button" id="btn-confirmar" class="boton-primario" style="margin-top:16px">Confirmar que voy</button>
+        <button type="button" id="btn-guardar-nombre" class="boton-primario" hidden style="margin-top:16px">Guardar nombre corregido</button>
         <p id="mensaje"></p>
         <button type="button" id="btn-reintentar-numero" class="boton-secundario" hidden style="margin-top:8px">
           Volver a intentar con otro número
@@ -397,6 +398,8 @@
     document.getElementById("mensaje").textContent = "";
     document.getElementById("mensaje").classList.remove("mensaje-error");
     document.getElementById("btn-reintentar-numero").hidden = true;
+    document.getElementById("btn-confirmar").hidden = false;
+    document.getElementById("btn-guardar-nombre").hidden = true;
     document.getElementById("pago-requerido").hidden = true;
 
     document.getElementById("btn-qr").classList.remove("activo");
@@ -636,7 +639,61 @@
         mensaje.textContent = "⚠️ " + error.error;
         mensaje.classList.add("mensaje-error");
         document.getElementById("btn-reintentar-numero").hidden = false;
+        if (error.codigo === "ya_confirmado") {
+          mostrarOpcionCorregirNombre();
+        }
         mensaje.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
+
+  // Ya está anotado con este número para este partido — en vez de dejarlo
+  // solo con el error, le damos la chance de corregir su nombre (típico
+  // caso: un typo) sin tener que pasar por el organizador.
+  function mostrarOpcionCorregirNombre() {
+    document.getElementById("bloque-nombre-conocido").hidden = true;
+    document.getElementById("bloque-nombre").hidden = false;
+    const inputNombre = document.getElementById("nombreInvitado");
+    if (!inputNombre.value) {
+      inputNombre.value = nombreResuelto ?? "";
+    }
+    nombreResuelto = null; // para que se mande lo que haya en el input
+    document.getElementById("mensaje-nombre").textContent =
+      "Ya estás anotado con este número para este partido — corrige tu nombre si hace falta:";
+    document.getElementById("btn-confirmar").hidden = true;
+    document.getElementById("btn-guardar-nombre").hidden = false;
+  }
+
+  document.getElementById("btn-guardar-nombre").addEventListener("click", async () => {
+    const mensaje = document.getElementById("mensaje");
+    mensaje.classList.remove("mensaje-error");
+    const nuevoNombre = document.getElementById("nombreInvitado").value.trim();
+
+    if (!nuevoNombre) {
+      mensaje.textContent = "Escribe tu nombre para poder guardar.";
+      mensaje.classList.add("mensaje-error");
+      return;
+    }
+
+    try {
+      const respuesta = await fetch(`/api/public/eventos/${slug}/confirmar`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ telefono: telefonoActual, nombreInvitado: nuevoNombre }),
+      });
+
+      if (respuesta.ok) {
+        mensaje.classList.remove("mensaje-error");
+        mensaje.textContent = "✅ Nombre actualizado.";
+        document.getElementById("btn-guardar-nombre").hidden = true;
+        document.getElementById("btn-confirmar").hidden = false;
+      } else {
+        const error = await respuesta.json();
+        mensaje.textContent = "⚠️ " + error.error;
+        mensaje.classList.add("mensaje-error");
+      }
+    } catch (e) {
+      mensaje.textContent = "No se pudo guardar, intenta de nuevo.";
+      mensaje.classList.add("mensaje-error");
     }
   });
 </script>

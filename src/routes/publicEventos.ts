@@ -138,6 +138,7 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
   if (yaConfirmo) {
     return res.status(409).json({
       error: "Ya confirmaste con este número para este partido",
+      codigo: "ya_confirmado",
     });
   }
 
@@ -166,8 +167,52 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
     ) {
       return res.status(409).json({
         error: "Ya confirmaste con este número para este partido",
+        codigo: "ya_confirmado",
       });
     }
     throw err;
   }
+});
+
+// PATCH /api/public/eventos/:slug/confirmar — el propio invitado corrige
+// su nombre (ej. error de tipeo) sin pasar por el organizador. Se
+// identifica únicamente por teléfono, igual que el resto del flujo
+// público — no hay cuentas ni login. A propósito no valida el estado del
+// evento: es una corrección de datos de una confirmación que ya existe,
+// no una confirmación nueva, así que se permite aunque el partido ya esté
+// cerrado.
+publicEventosRouter.patch("/:slug/confirmar", async (req, res) => {
+  const { telefono, nombreInvitado } = req.body ?? {};
+
+  if (typeof telefono !== "string" || !TELEFONO_BOLIVIA.test(telefono.trim())) {
+    return res.status(400).json({
+      error: "telefono es obligatorio: tiene que empezar con 6 o 7 y tener 8 dígitos",
+    });
+  }
+  if (!nombreInvitado || typeof nombreInvitado !== "string" || !nombreInvitado.trim()) {
+    return res.status(400).json({ error: "nombreInvitado es obligatorio" });
+  }
+
+  const evento = await prisma.evento.findUnique({
+    where: { slug: req.params.slug },
+  });
+  if (!evento) {
+    return res.status(404).json({ error: "Evento no encontrado" });
+  }
+
+  const confirmacion = await prisma.confirmacion.findFirst({
+    where: { eventoId: evento.id, telefono: telefono.trim() },
+  });
+  if (!confirmacion) {
+    return res.status(404).json({
+      error: "No encontramos una confirmación tuya para este partido con ese número",
+    });
+  }
+
+  const actualizada = await prisma.confirmacion.update({
+    where: { id: confirmacion.id },
+    data: { nombreInvitado: nombreInvitado.trim() },
+  });
+
+  return res.json(actualizada);
 });
