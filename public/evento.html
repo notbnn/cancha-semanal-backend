@@ -228,14 +228,17 @@
           <button type="button" id="btn-cambiar-nombre" class="boton-chip">Anotarme con otro nombre</button>
         </div>
 
+        <div id="bloque-carnet-aviso" class="aviso-cuota" hidden style="margin-bottom:16px;">
+          <strong>Este partido es en cancha de Naviana:</strong> el club exige carnet de identidad y nombre completo (nombre y apellidos) de todos los que juegan.
+        </div>
+
         <div id="bloque-nombre" hidden>
           <p id="mensaje-nombre"></p>
-          <label for="nombreInvitado">Tu nombre</label>
+          <label for="nombreInvitado" id="label-nombreInvitado">Tu nombre</label>
           <input type="text" id="nombreInvitado" placeholder="Ej: Juan" />
         </div>
 
         <div id="bloque-carnet" hidden>
-          <p class="pista-telefono" style="margin-top:0;">El club pide carnet de identidad para este partido.</p>
           <label for="carnet">Carnet de identidad</label>
           <input type="text" id="carnet" inputmode="numeric" placeholder="Ej: 1234567" />
           <label for="carnetExtension">Extensión (opcional)</label>
@@ -448,6 +451,11 @@
       document.getElementById("paso-telefono").hidden = true;
       document.getElementById("paso-detalles").hidden = false;
       document.getElementById("bloque-carnet").hidden = !pedirCarnetEvento;
+      document.getElementById("bloque-carnet-aviso").hidden = !pedirCarnetEvento;
+      if (pedirCarnetEvento) {
+        document.getElementById("label-nombreInvitado").textContent = "Tu nombre completo (nombre y apellidos)";
+        document.getElementById("nombreInvitado").placeholder = "Ej: Juan Pérez Quispe";
+      }
 
       if (datos.nombreInvitado) {
         nombreResuelto = datos.nombreInvitado;
@@ -587,6 +595,15 @@
     const nombreInvitado = nombreResuelto ?? document.getElementById("nombreInvitado").value.trim();
     if (!nombreInvitado) {
       mensaje.textContent = "Escribe tu nombre para poder confirmar.";
+      return;
+    }
+    // El club de este partido pide nombre completo (no solo el nombre) —
+    // chequeo simple: al menos dos palabras. Si vino de "bienvenido de
+    // nuevo" con un solo nombre guardado de antes, lo manda a corregirlo
+    // con "Anotarme con otro nombre" en vez de dejarlo pasar incompleto.
+    if (pedirCarnetEvento && nombreInvitado.trim().split(/\s+/).length < 2) {
+      mensaje.textContent = "El club pide tu nombre completo (nombre y apellidos) — revisa tu nombre arriba.";
+      document.getElementById("nombreInvitado").scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
 
