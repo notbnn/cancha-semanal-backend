@@ -10,7 +10,7 @@ export const eventosRouter = Router();
 // puede crear un evento; lo que protege el evento después es el
 // adminToken que se devuelve acá UNA sola vez.
 eventosRouter.post("/", async (req, res) => {
-    const { fecha, nombreCancha, horaFin, ubicacionUrl, titulo, pedirCarnet } = req.body ?? {};
+    const { fecha, nombreCancha, horaFin, ubicacionUrl, titulo, pedirCarnet, pedirPlaca } = req.body ?? {};
 
   if (!fecha || Number.isNaN(new Date(fecha).getTime())) {
     return res
@@ -34,6 +34,9 @@ eventosRouter.post("/", async (req, res) => {
   if (pedirCarnet !== undefined && typeof pedirCarnet !== "boolean") {
     return res.status(400).json({ error: "pedirCarnet tiene que ser true o false" });
   }
+  if (pedirPlaca !== undefined && typeof pedirPlaca !== "boolean") {
+    return res.status(400).json({ error: "pedirPlaca tiene que ser true o false" });
+  }
 
   const adminToken = generarAdminToken();
 
@@ -52,6 +55,7 @@ eventosRouter.post("/", async (req, res) => {
           ubicacionUrl,
           titulo,
           pedirCarnet: pedirCarnet ?? false,
+          pedirPlaca: pedirPlaca ?? false,
           adminToken,
         },
       });

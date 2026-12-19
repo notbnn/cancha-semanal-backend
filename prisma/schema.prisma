@@ -39,6 +39,10 @@ model Evento {
   // siempre) al confirmar. Default false: no cambia nada para los partidos
   // de siempre.
   pedirCarnet   Boolean  @default(false) @map("pedir_carnet")
+  // Igual que pedirCarnet pero para la placa — independiente, porque el
+  // club puede pedir uno sin el otro. En el link se pregunta "¿Vas a ir en
+  // auto?" y la placa solo es obligatoria si contestan que sí.
+  pedirPlaca    Boolean  @default(false) @map("pedir_placa")
   estado        String   @default("abierto")
   // Token que la app guarda en secure storage para autenticar los
   // endpoints de admin de este evento (§04). MVP: token simple por evento,
@@ -70,6 +74,9 @@ model Confirmacion {
   // carnet obligatorio.
   carnet          String? @map("carnet")
   carnetExtension String? @map("carnet_extension")
+  // Placa del auto — solo si el evento pedía placa y contestó que sí iba
+  // a ir en auto (el "sí/no" en sí no se guarda, solo la placa si la hay).
+  placa           String? @map("placa")
   ipOrigen       String?  @map("ip_origen")
   creadoEn       DateTime @default(now()) @map("creado_en")
 

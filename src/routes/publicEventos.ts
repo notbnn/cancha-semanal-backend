@@ -18,9 +18,10 @@ function aVistaPublica(evento: {
   creadoEn: Date;
   titulo: string | null;
   pedirCarnet: boolean;
+  pedirPlaca: boolean;
 }) {
-  const { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo, pedirCarnet } = evento;
-  return { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo, pedirCarnet };
+  const { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo, pedirCarnet, pedirPlaca } = evento;
+  return { id, slug, fecha, nombreCancha, qrUrl, horaFin, ubicacionUrl, estado, creadoEn, titulo, pedirCarnet, pedirPlaca };
 }
 
 // Teléfono boliviano: empieza con 6 o 7 (celulares), 8 dígitos en total.
@@ -89,7 +90,7 @@ publicEventosRouter.get("/:slug/confirmaciones", async (req, res) => {
 // POST /api/public/eventos/:slug/confirmar — el invitado confirma que va.
 // Sin auth (es público), pero valida que el evento siga abierto.
 publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
-  const { nombreInvitado, telefono, metodoPago, carnet, carnetExtension } = req.body ?? {};
+  const { nombreInvitado, telefono, metodoPago, carnet, carnetExtension, placa } = req.body ?? {};
 
   if (!nombreInvitado || typeof nombreInvitado !== "string" || !nombreInvitado.trim()) {
     return res.status(400).json({ error: "nombreInvitado es obligatorio" });
@@ -108,6 +109,12 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
   // cuando el evento exige carnet — se valida solo que, si viene, sea texto.
   if (carnetExtension !== undefined && carnetExtension !== null && typeof carnetExtension !== "string") {
     return res.status(400).json({ error: "carnetExtension tiene que ser texto" });
+  }
+  // La placa es siempre opcional del lado del servidor — el "¿vas a ir en
+  // auto?" es puramente una bisagra de UI en la web, acá solo importa si
+  // mandaron una placa o no.
+  if (placa !== undefined && placa !== null && typeof placa !== "string") {
+    return res.status(400).json({ error: "placa tiene que ser texto" });
   }
 
   const evento = await prisma.evento.findUnique({
@@ -152,6 +159,7 @@ publicEventosRouter.post("/:slug/confirmar", async (req, res) => {
         carnet: carnet && typeof carnet === "string" ? carnet.trim() : null,
         carnetExtension:
           carnetExtension && typeof carnetExtension === "string" ? carnetExtension.trim() : null,
+        placa: placa && typeof placa === "string" ? placa.trim() : null,
         ipOrigen: req.ip,
       },
     });

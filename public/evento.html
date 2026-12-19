@@ -256,6 +256,18 @@
           </select>
         </div>
 
+        <div id="bloque-placa" hidden>
+          <div class="etiqueta">¿Vas a ir en auto?</div>
+          <div class="opciones-pago">
+            <button type="button" id="btn-auto-si">Sí</button>
+            <button type="button" id="btn-auto-no">No</button>
+          </div>
+          <div id="bloque-placa-input" hidden style="margin-top:16px">
+            <label for="placa">Placa</label>
+            <input type="text" id="placa" placeholder="Ej: 1234ABC" />
+          </div>
+        </div>
+
         <div class="etiqueta">¿Cómo vas a pagar?</div>
         <div class="opciones-pago">
           <button type="button" id="btn-qr">QR</button>
@@ -324,6 +336,11 @@
   // Si este partido en particular pide carnet (checkbox del organizador al
   // crearlo) — se entera recién al cargar el evento, ver cargarEvento().
   let pedirCarnetEvento = false;
+  // Igual que pedirCarnetEvento pero para la placa — independiente.
+  let pedirPlacaEvento = false;
+  // null = todavía no contestó "¿vas a ir en auto?"; true/false una vez
+  // que elige.
+  let vaEnAuto = null;
 
   function elegirPago(metodo) {
     metodoPago = metodo;
@@ -339,6 +356,16 @@
 
   document.getElementById("btn-qr").addEventListener("click", () => elegirPago("qr"));
   document.getElementById("btn-efectivo").addEventListener("click", () => elegirPago("efectivo"));
+
+  function elegirAuto(valor) {
+    vaEnAuto = valor;
+    document.getElementById("btn-auto-si").classList.toggle("activo", valor === true);
+    document.getElementById("btn-auto-no").classList.toggle("activo", valor === false);
+    document.getElementById("bloque-placa-input").hidden = !valor;
+  }
+
+  document.getElementById("btn-auto-si").addEventListener("click", () => elegirAuto(true));
+  document.getElementById("btn-auto-no").addEventListener("click", () => elegirAuto(false));
 
   // Controla cuál de las tres pantallas se ve (nunca más de una a la
   // vez) — "principal" (registro), "lista" o "confirmado". La tarjeta
@@ -395,6 +422,11 @@
     document.getElementById("mensaje-nombre").textContent = "";
     document.getElementById("carnet").value = "";
     document.getElementById("carnetExtension").value = "";
+    vaEnAuto = null;
+    document.getElementById("placa").value = "";
+    document.getElementById("btn-auto-si").classList.remove("activo");
+    document.getElementById("btn-auto-no").classList.remove("activo");
+    document.getElementById("bloque-placa-input").hidden = true;
     document.getElementById("mensaje").textContent = "";
     document.getElementById("mensaje").classList.remove("mensaje-error");
     document.getElementById("btn-reintentar-numero").hidden = true;
@@ -455,6 +487,7 @@
       document.getElementById("paso-detalles").hidden = false;
       document.getElementById("bloque-carnet").hidden = !pedirCarnetEvento;
       document.getElementById("bloque-carnet-aviso").hidden = !pedirCarnetEvento;
+      document.getElementById("bloque-placa").hidden = !pedirPlacaEvento;
       if (pedirCarnetEvento) {
         document.getElementById("label-nombreInvitado").textContent = "Tu nombre completo (nombre y apellidos)";
         document.getElementById("nombreInvitado").placeholder = "Ej: Juan Pérez Quispe";
@@ -541,6 +574,7 @@
 
     document.getElementById("titulo").textContent = evento.titulo || "Partido semanal";
     pedirCarnetEvento = !!evento.pedirCarnet;
+    pedirPlacaEvento = !!evento.pedirPlaca;
 
     const fecha = new Date(evento.fecha);
     const fechaTexto = fecha.toLocaleDateString("es-BO", { dateStyle: "full" });
@@ -618,6 +652,18 @@
       return;
     }
 
+    if (pedirPlacaEvento && vaEnAuto === null) {
+      mensaje.textContent = "Elegí si vas a ir en auto.";
+      document.getElementById("bloque-placa").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    const placa = document.getElementById("placa").value.trim();
+    if (pedirPlacaEvento && vaEnAuto === true && !placa) {
+      mensaje.textContent = "Escribe la placa del auto.";
+      document.getElementById("placa").scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     const respuesta = await fetch(`/api/public/eventos/${slug}/confirmar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -629,6 +675,7 @@
           // son opcionales y un string vacío igual se guardaría tal cual.
           ...(carnet ? { carnet } : {}),
           ...(carnetExtension ? { carnetExtension } : {}),
+          ...(vaEnAuto === true && placa ? { placa } : {}),
         }),
     });
 
